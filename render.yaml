@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: chandpur-strangers
+    runtime: node
+    plan: free            # free instances sleep when idle; use a paid plan for a real launch
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: IP_SALT
+        generateValue: true
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: REPORTS_TO_STDOUT
+        value: "1"        # free plan has no persistent disk; this also prints reports to the Render logs

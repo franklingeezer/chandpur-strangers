@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chandpur Strangers · চাঁদপুর স্ট্রেঞ্জার্স</title>
+<meta name="description" content="Anonymous text chat with a random person from Chandpur district. No signup.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --silt:#eef1ec; --paper:#f8faf6; --ink:#12303a; --ink-soft:#4b646c;
+  --meghna:#0e6b6b; --meghna-deep:#0a4f50; --silver:#c9d6da; --sail:#e3a83b; --sail-soft:#f6e2b4;
+  --danger:#a3352b;
+  --serif:"Noto Serif Bengali","Hind Siliguri",Georgia,serif;
+  --sans:"Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--silt);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sail);outline-offset:2px}
+[hidden]{display:none!important}
+
+.app{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+
+/* ---------- landing ---------- */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+.online{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:15px}
+.online i{width:9px;height:9px;border-radius:50%;background:var(--meghna);display:inline-block}
+.lang{border:1.5px solid var(--silver);background:var(--paper);border-radius:999px;padding:4px 14px;cursor:pointer;font-weight:500}
+.lang:hover{border-color:var(--meghna)}
+
+.hero{padding:28px 24px 8px}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(34px,9vw,46px);line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+.sub{margin:0;color:var(--ink-soft);font-size:18px}
+
+.river{display:block;width:100%;height:86px;margin:26px 0 10px}
+.river path{fill:none;stroke:var(--meghna);stroke-width:2.5;stroke-linecap:round}
+.river path.faint{stroke:var(--silver);stroke-width:2}
+.river circle.a{fill:var(--meghna)} .river circle.b{fill:var(--sail)}
+
+.gate{display:flex;gap:12px;align-items:flex-start;margin:18px 0 18px;cursor:pointer}
+.gate input{width:22px;height:22px;margin-top:3px;accent-color:var(--meghna);flex:none}
+.gate span{font-size:16px}
+
+.btn{border:0;border-radius:14px;padding:14px 22px;font-weight:600;font-size:18px;cursor:pointer;min-height:52px}
+.btn.primary{background:var(--meghna);color:#fff;width:100%}
+.btn.primary:hover:not(:disabled){background:var(--meghna-deep)}
+.btn:disabled{background:var(--silver);color:#6f858b;cursor:not-allowed}
+.hint{min-height:1.5em;color:var(--danger);font-size:15px;margin:8px 0 0}
+
+.rules{margin:22px 24px 0;border-top:1.5px solid var(--silver);padding-top:14px;color:var(--ink-soft);font-size:15.5px}
+.rules summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.rules ul{padding-left:20px;margin:10px 0 0}
+.rules li{margin:6px 0}
+.foot{margin:auto 0 0;padding:24px 24px 8px;color:var(--ink-soft);font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 24px 22px;font-size:14.5px}
+.links a{color:var(--meghna);font-weight:500}
+
+/* ---------- chat ---------- */
+.chat{flex:1;display:flex;flex-direction:column;min-height:0;height:100dvh}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1.5px solid var(--silver);background:var(--paper)}
+.status{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status small{display:block;font-weight:400;color:var(--ink-soft);font-size:13px;height:1.2em}
+.sm{border:1.5px solid var(--silver);background:var(--paper);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:15px;font-weight:500;min-height:40px}
+.sm:hover{border-color:var(--meghna)}
+.sm.go{background:var(--meghna);border-color:var(--meghna);color:#fff}
+.sm.go:hover{background:var(--meghna-deep)}
+.sm.warn{color:var(--danger)}
+
+.log{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.msg{max-width:82%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--sail-soft);border-bottom-right-radius:5px}
+.msg.them{align-self:flex-start;background:var(--paper);border:1.5px solid var(--silver);border-bottom-left-radius:5px}
+.sys{align-self:center;text-align:center;color:var(--ink-soft);font-size:14.5px;max-width:92%;padding:4px 8px}
+
+.safe{padding:6px 14px;font-size:13.5px;color:var(--ink-soft);background:var(--paper);border-top:1.5px solid var(--silver)}
+.composer{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--paper)}
+.composer textarea{flex:1;resize:none;border:1.5px solid var(--silver);border-radius:14px;padding:10px 14px;background:#fff;max-height:120px;min-height:46px}
+.composer textarea:disabled{background:var(--silt)}
+.composer .send{border:0;background:var(--meghna);color:#fff;border-radius:14px;padding:0 20px;font-weight:600;cursor:pointer}
+.composer .send:disabled{background:var(--silver)}
+
+/* ---------- dialog + toast ---------- */
+dialog{border:0;border-radius:18px;padding:22px;max-width:min(92vw,400px);background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:rgba(18,48,58,.45)}
+dialog h2{font-family:var(--serif);font-size:22px;margin:0 0 12px}
+dialog label{display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer}
+dialog input{accent-color:var(--meghna);width:18px;height:18px}
+.row{display:flex;gap:10px;margin-top:16px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;z-index:10}
+
+@media (prefers-reduced-motion:no-preference){ .toast{animation:pop .18s ease-out} @keyframes pop{from{opacity:0;transform:translate(-50%,6px)}} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- landing -->
+  <main id="landing" style="display:flex;flex-direction:column;flex:1">
+    <div class="topbar">
+      <div class="online"><i></i><span><b id="onlineN">0</b> <span data-i="online"></span></span></div>
+      <button class="lang" id="langBtn" type="button"></button>
+    </div>
+
+    <section class="hero">
+      <h1 data-i="title"></h1>
+      <p class="sub" data-i="sub"></p>
+
+      <svg class="river" viewBox="0 0 320 86" aria-hidden="true" preserveAspectRatio="none">
+        <path class="faint" d="M0 58 C40 40 80 76 120 58 S200 40 240 58 S300 70 320 58"/>
+        <path d="M0 44 C40 26 80 62 120 44 S200 26 240 44 S300 56 320 44"/>
+        <circle class="a" cx="14" cy="43" r="9"/>
+        <circle class="b" cx="306" cy="48" r="9"/>
+      </svg>
+
+      <label class="gate">
+        <input type="checkbox" id="adult">
+        <span data-i="adult"></span>
+      </label>
+      <button class="btn primary" id="startBtn" type="button" disabled data-i="start"></button>
+      <p class="hint" id="hint" role="status"></p>
+    </section>
+
+    <details class="rules">
+      <summary data-i="rulesTitle"></summary>
+      <ul>
+        <li data-i="r1"></li><li data-i="r2"></li><li data-i="r3"></li><li data-i="r4"></li>
+      </ul>
+    </details>
+    <p class="foot" data-i="foot"></p>
+    <nav class="links"><a href="/legal.html#about" data-i="fAbout"></a><a href="/legal.html#privacy" data-i="fPrivacy"></a><a href="/legal.html#terms" data-i="fTerms"></a><a href="/legal.html#contact" data-i="fContact"></a></nav>
+  </main>
+
+  <!-- chat -->
+  <section id="chat" class="chat" hidden>
+    <div class="bar">
+      <div class="status"><span id="statusMain"></span><small id="statusSub"></small></div>
+      <button class="sm go" id="nextBtn" type="button" data-i="next"></button>
+      <button class="sm" id="leaveBtn" type="button" data-i="leave"></button>
+      <button class="sm warn" id="reportBtn" type="button" data-i="report"></button>
+    </div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+    <div class="safe" data-i="safe"></div>
+    <div class="composer">
+      <textarea id="input" rows="1" maxlength="500" disabled data-ph="placeholder"></textarea>
+      <button class="send" id="sendBtn" type="button" disabled data-i="send"></button>
+    </div>
+  </section>
+</div>
+
+<dialog id="reportDlg">
+  <h2 data-i="reportTitle"></h2>
+  <form method="dialog" id="reportForm">
+    <label><input type="radio" name="why" value="harassment" checked><span data-i="why_harassment"></span></label>
+    <label><input type="radio" name="why" value="scam"><span data-i="why_scam"></span></label>
+    <label><input type="radio" name="why" value="sexual"><span data-i="why_sexual"></span></label>
+    <label><input type="radio" name="why" value="underage"><span data-i="why_underage"></span></label>
+    <label><input type="radio" name="why" value="other"><span data-i="why_other"></span></label>
+    <div class="row">
+      <button class="sm" value="cancel" data-i="cancel"></button>
+      <button class="sm go" value="ok" data-i="sendReport"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const T = {
+  bn: {
+    title:"চাঁদপুর স্ট্রেঞ্জার্স", sub:"চাঁদপুর জেলার একজন অচেনা মানুষের সাথে কথা বলুন। শুধু টেক্সট, কোনো সাইনআপ নেই।",
+    online:"জন এখন অনলাইনে", adult:"আমার বয়স ১৮ বা তার বেশি এবং আমি নিয়মগুলো মেনে চলব।", start:"চ্যাট শুরু করুন",
+    rulesTitle:"নিয়ম ও নিরাপত্তা",
+    r1:"নিজের নাম, ফোন নম্বর, স্কুল-কলেজ, কর্মস্থল বা ঠিকানা বলবেন না।",
+    r2:"হয়রানি, অশালীন কথা, প্রতারণা বা টাকা চাওয়া নিষিদ্ধ।",
+    r3:"অপর পক্ষ আপনার লেখা সেভ বা স্ক্রিনশট রাখতে পারে।",
+    r4:"রিপোর্ট করা চ্যাট ছাড়া কোনো চ্যাট জমা রাখা হয় না।",
+    fAbout:"আমাদের সম্পর্কে", fPrivacy:"গোপনীয়তা", fTerms:"শর্তাবলি", fContact:"যোগাযোগ",
+    foot:"এটি চাঁদপুর জেলার জন্য বানানো, তবে কে কোথা থেকে আসছেন তা যাচাই করা হয় না।",
+    next:"পরের জন", leave:"বের হোন", report:"রিপোর্ট", send:"পাঠান", placeholder:"মেসেজ লিখুন…",
+    safe:"নাম, ফোন নম্বর বা ঠিকানা শেয়ার করবেন না।",
+    searching:"কাউকে খোঁজা হচ্ছে…", searchingSub:"একজন অচেনা মানুষের সাথে মিলিয়ে দেওয়া হবে",
+    matched:"একজন অচেনা মানুষ", matchedSub:"চ্যাট চলছে", matchedSys:"আপনি যুক্ত হয়েছেন। হ্যালো বলুন!",
+    left:"অচেনা মানুষটি চ্যাট ছেড়ে গেছেন", leftSys:"অচেনা মানুষটি চ্যাট ছেড়ে চলে গেছেন। “পরের জন” চাপুন।",
+    typing:"লিখছেন…",
+    n_report_failed:"রিপোর্ট পাঠানো যায়নি। আবার চেষ্টা করুন।", n_adult_required:"চালিয়ে যেতে ১৮+ নিশ্চিত করুন।", n_too_fast:"একটু ধীরে পাঠান।",
+    n_blocked:"শুরুর দিকে লিংক, ফোন নম্বর বা টাকা-পয়সার কথা পাঠানো যায় না।",
+    banned:"রিপোর্টের কারণে আপনি সাময়িকভাবে বন্ধ আছেন। প্রায় %h ঘণ্টা পরে আবার চেষ্টা করুন।",
+    reportTitle:"কেন রিপোর্ট করছেন?", why_harassment:"হয়রানি বা অপমান", why_scam:"প্রতারণা বা টাকা চাওয়া",
+    why_sexual:"অশালীন কথা", why_underage:"মনে হচ্ছে ১৮ বছরের কম", why_other:"অন্য কারণ",
+    cancel:"বাতিল", sendReport:"রিপোর্ট পাঠান", reported:"রিপোর্ট পাঠানো হয়েছে। ধন্যবাদ।",
+    langBtn:"English", digits:"bn-BD"
+  },
+  en: {
+    title:"Chandpur Strangers", sub:"Talk to one random stranger from Chandpur district. Text only, no signup.",
+    online:"online now", adult:"I am 18 or older and I will follow the rules.", start:"Start chatting",
+    rulesTitle:"Rules and safety",
+    r1:"Don't share your name, phone number, school, workplace or address.",
+    r2:"No harassment, sexual talk, scams or asking for money.",
+    r3:"The other person can save or screenshot what you write.",
+    r4:"Chats are not stored, except ones that get reported.",
+    fAbout:"About", fPrivacy:"Privacy", fTerms:"Terms", fContact:"Contact",
+    foot:"Made for Chandpur district, but nobody's location is verified.",
+    next:"Next", leave:"Leave", report:"Report", send:"Send", placeholder:"Type a message…",
+    safe:"Don't share your name, phone number or address.",
+    searching:"Looking for someone…", searchingSub:"You'll be matched with a stranger",
+    matched:"A stranger", matchedSub:"Chat is live", matchedSys:"You're connected. Say hi!",
+    left:"The stranger left", leftSys:"The stranger left the chat. Press Next to find someone new.",
+    typing:"typing…",
+    n_report_failed:"Report could not be sent. Try again.", n_adult_required:"Confirm you're 18+ to continue.", n_too_fast:"Slow down a little.",
+    n_blocked:"Links, phone numbers and money talk can't be sent at the start of a chat.",
+    banned:"You're temporarily blocked after reports. Try again in about %h hours.",
+    reportTitle:"Why are you reporting?", why_harassment:"Harassment or insults", why_scam:"Scam or asking for money",
+    why_sexual:"Sexual content", why_underage:"Seems under 18", why_other:"Something else",
+    cancel:"Cancel", sendReport:"Send report", reported:"Report sent. Thank you.",
+    langBtn:"বাংলা", digits:"en-US"
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+let lang = "bn";
+try { lang = localStorage.getItem("lang") || "bn"; } catch {}
+const t = (k) => T[lang][k];
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach((el) => (el.textContent = t(el.dataset.i)));
+  document.querySelectorAll("[data-ph]").forEach((el) => (el.placeholder = t(el.dataset.ph)));
+  $("langBtn").textContent = t("langBtn");
+  setOnline(onlineCount);
+  refreshStatus();
+}
+
+let onlineCount = 0;
+const setOnline = (n) => { onlineCount = n; $("onlineN").textContent = n.toLocaleString(t("digits")); };
+
+// ---- state: idle | searching | chatting | ended ----
+let state = "idle", typingShown = false;
+const socket = io();
+
+function show(screen) {
+  $("landing").hidden = screen !== "landing";
+  $("chat").hidden = screen !== "chat";
+}
+function refreshStatus() {
+  const m = { searching:["searching","searchingSub"], chatting:["matched","matchedSub"], ended:["left",null], idle:["searching",null] }[state];
+  $("statusMain").textContent = t(m[0]);
+  $("statusSub").textContent = typingShown ? t("typing") : (m[1] ? t(m[1]) : "");
+}
+function setState(s) {
+  state = s; typingShown = false;
+  const live = s === "chatting";
+  $("input").disabled = !live; $("sendBtn").disabled = !live;
+  $("reportBtn").hidden = !(live || s === "ended");
+  refreshStatus();
+  if (live) $("input").focus();
+}
+function addMsg(text, cls) {
+  const d = document.createElement("div");
+  d.className = cls; d.textContent = text; // textContent: never render user text as HTML
+  const log = $("log"); log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
+}
+function toast(text) {
+  document.querySelector(".toast")?.remove();
+  const d = document.createElement("div"); d.className = "toast"; d.textContent = text; d.setAttribute("role","status");
+  document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+}
+
+// ---- landing ----
+$("adult").addEventListener("change", (e) => { $("startBtn").disabled = !e.target.checked; $("hint").textContent = ""; });
+$("langBtn").addEventListener("click", () => { lang = lang === "bn" ? "en" : "bn"; try { localStorage.setItem("lang", lang); } catch {} applyLang(); });
+$("startBtn").addEventListener("click", () => { $("log").innerHTML = ""; show("chat"); setState("searching"); socket.emit("join", { adult: $("adult").checked }); });
+
+// ---- chat actions ----
+$("nextBtn").addEventListener("click", () => { $("log").innerHTML = ""; setState("searching"); socket.emit("join", { adult: true }); });
+$("leaveBtn").addEventListener("click", () => { socket.emit("leave"); });
+$("reportBtn").addEventListener("click", () => $("reportDlg").showModal());
+$("reportForm").addEventListener("submit", (e) => {
+  if (e.submitter?.value === "ok") socket.emit("report", new FormData(e.target).get("why"));
+});
+
+function send() {
+  const text = $("input").value.trim();
+  if (!text || state !== "chatting") return;
+  const bubble = addMsg(text, "msg me");
+  bubble.style.opacity = ".6"; // pending until the server confirms
+  socket.emit("message", text, (res) => {
+    if (res && res.ok) bubble.style.opacity = "";
+    else bubble.remove(); // blocked or not delivered: don't pretend it was sent
+  });
+  $("input").value = ""; $("input").style.height = "auto";
+  socket.emit("typing", false);
+}
+$("sendBtn").addEventListener("click", send);
+let typingTimer;
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("input").addEventListener("input", (e) => {
+  e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+  socket.emit("typing", true); clearTimeout(typingTimer); typingTimer = setTimeout(() => socket.emit("typing", false), 1500);
+});
+
+// ---- server events ----
+socket.on("online", setOnline);
+socket.on("searching", () => setState("searching"));
+socket.on("matched", () => { $("log").innerHTML = ""; setState("chatting"); addMsg(t("matchedSys"), "sys"); });
+socket.on("message", (text) => { typingShown = false; refreshStatus(); addMsg(text, "msg them"); });
+socket.on("typing", (v) => { typingShown = !!v; refreshStatus(); });
+socket.on("partner_left", () => { setState("ended"); addMsg(t("leftSys"), "sys"); });
+socket.on("left", () => { setState("idle"); show("landing"); });
+socket.on("notice", (code) => {
+  toast(t("n_" + code));
+  if (code === "adult_required") { show("landing"); setState("idle"); }
+});
+socket.on("banned", (until) => {
+  show("landing"); setState("idle");
+  const h = Math.max(1, Math.ceil((until - Date.now()) / 3600000));
+  $("hint").textContent = t("banned").replace("%h", h.toLocaleString(t("digits")));
+});
+socket.on("report_ok", () => toast(t("reported")));
+
+applyLang(); setState("idle"); show("landing");
+</script>
+</body>
+</html>

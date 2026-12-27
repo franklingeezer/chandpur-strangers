@@ -1,0 +1,32 @@
+# Chandpur Strangers
+
+Anonymous, text-only random chat for Chandpur district (Sadar, Faridganj, Haimchar, Hajiganj, Kachua, Matlab Dakshin, Matlab Uttar, Shahrasti). One shared pool, no signup, Bangla/English UI.
+
+## Run
+```bash
+npm install
+npm start          # http://localhost:3000
+npm test           # smoke test: matching, 18+ gate, filters, reports
+```
+Set `IP_SALT` to a long random string in production (`IP_SALT=... npm start`).
+
+## How it works
+- `server.js`: Socket.IO matching queue, private rooms, rate limiting, link/phone filtering, reports, temporary bans.
+- `public/index.html`: the whole mobile-first UI (landing, chat, report dialog, language toggle).
+- Chats live only in memory. Only reported chats (last 50 messages) are appended to `data/reports.jsonl`.
+- Bans and strikes use a salted hash of the IP, never the raw IP.
+
+## Deploy
+See `DEPLOY.md` (Render blueprint included in `render.yaml`).
+
+## Before launch
+- Edit `CONTACT` at the bottom of `public/legal.html` with your real email.
+- Decide how long you keep reported chats in `data/reports.jsonl` and delete old ones (nothing deletes them automatically).
+- Have someone you trust read the privacy and terms pages. They describe what the code does today, but they are not legal advice.
+
+## Known limits of this first version
+- Single server process: the queue and rooms are in memory. To run several instances, move the queue and rooms to Redis and use the Socket.IO Redis adapter.
+- Bans reset when the server restarts.
+- Location is not verified. "Chandpur" describes who the site is for, not a guarantee.
+- Run behind HTTPS (Render, Railway, Fly.io). It forwards `x-forwarded-for`, so make sure your host sets it.
+- Before a public launch: a human moderator reading `data/reports.jsonl`, a contact for abuse reports, and a privacy/terms page.
