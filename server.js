@@ -10,10 +10,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const IP_SALT = process.env.IP_SALT || "dev-only-change-me"; // set a long random value in production
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? 1); // proxies in front of the app (Render/Railway/Fly = 1)
 
 const MAX_LEN = 500;               // max characters per message
 const EARLY_MESSAGES = 15;         // links/phone numbers blocked in a user's first N messages of a chat
-const REPORTS_FOR_BAN = 3;         // reports within BAN_MS that trigger a ban
+const ID_REPORTS_FOR_BAN = 3;      // distinct reporters (within BAN_MS) that ban a browser ID
+const IP_REPORTS_FOR_BAN = 8;      // much higher for IPs: many phones can share one mobile-network IP
 const BAN_MS = 24 * 60 * 60 * 1000;
 const REMATCH_COOLDOWN_MS = 60 * 1000;
 const REPORT_REASONS = ["harassment", "scam", "sexual", "underage", "other"];
@@ -33,10 +35,12 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 2e4 });
 
 // ---- In-memory state (chats are never written to disk unless reported) ----
-const queue = [];           // socket ids waiting for a partner
-const rooms = new Map();    // roomId -> { id, a, b, hashes, log }
-const bans = new Map();     // ipHash -> unix ms until
-const strikes = new Map();  // ipHash -> [report timestamps]
+const queue = [];            // socket ids waiting for a partner
+const rooms = new Map();     // roomId -> { id, a, b, ids, ips, log }
+const idBans = new Map();    // idHash -> unix ms until
+const ipBans = new Map();    // ipHash -> unix ms until
+const idStrikes = new Map(); // idHash -> [{ t, by }]
+const ipStrikes = new Map(); // ipHash -> [{ t, by }]
 
 // ---- Helpers ----
 const toAscii = (s) => s.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
@@ -50,14 +54,36 @@ function isRisky(text) {
   return /\d{9,}/.test(digits); // phone-number-like runs
 }
 
-const PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? 1); // proxies in front of the app (Render/Railway/Fly = 1)
+const hashOf = (v) => crypto.createHash("sha256").update(IP_SALT + v).digest("hex").slice(0, 16);
 
-function ipHashOf(socket) {
+function clientIp(socket) {
   // A client can fake the left side of x-forwarded-for; the entry added by our own proxy is counted from the right.
   const xf = socket.handshake.headers["x-forwarded-for"];
   const parts = xf ? String(xf).split(",").map((p) => p.trim()).filter(Boolean) : [];
-  const ip = parts.length ? parts[Math.max(0, parts.length - PROXY_HOPS)] : socket.handshake.address;
-  return crypto.createHash("sha256").update(IP_SALT + ip).digest("hex").slice(0, 16);
+  return parts.length ? parts[Math.max(0, parts.length - PROXY_HOPS)] : socket.handshake.address;
+}
+
+// A random ID the browser keeps in localStorage. Without a valid one we fall back to an IP-based identity.
+const CID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function identityOf(socket) {
+  const ip = clientIp(socket);
+  const cid = socket.handshake.auth?.cid;
+  const idHash = typeof cid === "string" && CID_RE.test(cid) ? hashOf("cid:" + cid) : hashOf("noid:" + ip);
+  return { ipHash: hashOf("ip:" + ip), idHash };
+}
+
+function banUntil(socket) {
+  const now = Date.now();
+  const until = Math.max(idBans.get(socket.data.idHash) || 0, ipBans.get(socket.data.ipHash) || 0);
+  return until > now ? until : 0;
+}
+
+// Counts distinct reporters, so one person reporting repeatedly cannot ban anyone alone.
+function addStrike(map, key, by, now) {
+  const list = (map.get(key) || []).filter((s) => now - s.t < BAN_MS);
+  list.push({ t: now, by });
+  map.set(key, list);
+  return new Set(list.map((s) => s.by)).size;
 }
 
 function takeToken(socket) {
@@ -83,7 +109,8 @@ function pair(a, b) {
   const id = crypto.randomUUID();
   rooms.set(id, {
     id, a: a.id, b: b.id,
-    hashes: { [a.id]: a.data.ipHash, [b.id]: b.data.ipHash },
+    ids: { [a.id]: a.data.idHash, [b.id]: b.data.idHash },
+    ips: { [a.id]: a.data.ipHash, [b.id]: b.data.ipHash },
     log: [],
   });
   for (const s of [a, b]) {
@@ -128,16 +155,20 @@ function endChat(socket) {
   const otherId = room.a === socket.id ? room.b : room.a;
   const other = io.sockets.sockets.get(otherId);
   const until = Date.now() + REMATCH_COOLDOWN_MS;
+  const snap = (partner) => ({
+    at: Date.now(), partnerId: room.ids[partner], partnerIp: room.ips[partner],
+    log: room.log.slice(-50), reported: false,
+  });
 
   // Keep a short snapshot so a report can still be filed right after the chat ends.
-  socket.data.lastRoom = { at: Date.now(), partnerHash: room.hashes[otherId], log: room.log.slice(-50), reported: false };
+  socket.data.lastRoom = snap(otherId);
   socket.data.lastPartner = otherId;
   socket.data.lastPartnerUntil = until;
 
   if (other) {
     other.data.room = null;
     other.leave(id);
-    other.data.lastRoom = { at: Date.now(), partnerHash: room.hashes[socket.id], log: room.log.slice(-50), reported: false };
+    other.data.lastRoom = snap(socket.id);
     other.data.lastPartner = socket.id;
     other.data.lastPartnerUntil = until;
     other.emit("partner_left");
@@ -147,7 +178,7 @@ function endChat(socket) {
 // ---- Socket events ----
 io.on("connection", (socket) => {
   socket.data = {
-    ipHash: ipHashOf(socket),
+    ...identityOf(socket),
     room: null, sent: 0,
     tokens: 5, tokensAt: Date.now(),
     lastJoin: 0, lastPartner: null, lastPartnerUntil: 0,
@@ -162,8 +193,8 @@ io.on("connection", (socket) => {
 
     if (!opts || opts.adult !== true) return socket.emit("notice", "adult_required");
 
-    const until = bans.get(socket.data.ipHash);
-    if (until && until > now) return socket.emit("banned", until);
+    const until = banUntil(socket);
+    if (until) return socket.emit("banned", until);
 
     removeFromQueue(socket.id);
     endChat(socket);
@@ -187,7 +218,7 @@ io.on("connection", (socket) => {
     if (socket.data.sent < EARLY_MESSAGES && isRisky(text)) { socket.emit("notice", "blocked"); return done(false); }
 
     socket.data.sent++;
-    room.log.push({ h: socket.data.ipHash, text, t: Date.now() });
+    room.log.push({ h: socket.data.idHash, text, t: Date.now() });
     if (room.log.length > 100) room.log.shift();
     socket.to(room.id).emit("message", text);
     done(true);
@@ -207,7 +238,7 @@ io.on("connection", (socket) => {
       if (socket.data.reportedRoomId === room.id) return;
       socket.data.reportedRoomId = room.id;
       const otherId = room.a === socket.id ? room.b : room.a;
-      ctx = { partnerHash: room.hashes[otherId], log: room.log.slice(-50) };
+      ctx = { partnerId: room.ids[otherId], partnerIp: room.ips[otherId], log: room.log.slice(-50) };
     } else if (socket.data.lastRoom && !socket.data.lastRoom.reported &&
                Date.now() - socket.data.lastRoom.at < 5 * 60 * 1000) {
       ctx = socket.data.lastRoom;
@@ -219,8 +250,9 @@ io.on("connection", (socket) => {
     const entry = {
       time: new Date().toISOString(),
       reason,
-      reportedHash: ctx.partnerHash,
-      chat: ctx.log.map((e) => ({ from: e.h === ctx.partnerHash ? "reported" : "reporter", text: e.text, t: e.t })),
+      reportedId: ctx.partnerId,
+      reportedIp: ctx.partnerIp,
+      chat: ctx.log.map((e) => ({ from: e.h === ctx.partnerId ? "reported" : "reporter", text: e.text, t: e.t })),
     };
     if (REPORTS_TO_STDOUT) console.log("REPORT " + JSON.stringify(entry));
     fs.appendFile(REPORTS_FILE, JSON.stringify(entry) + "\n", (err) => {
@@ -228,11 +260,13 @@ io.on("connection", (socket) => {
       socket.emit("report_ok");
     });
 
-    const now = Date.now();
-    const list = (strikes.get(ctx.partnerHash) || []).filter((t) => now - t < BAN_MS);
-    list.push(now);
-    strikes.set(ctx.partnerHash, list);
-    if (list.length >= REPORTS_FOR_BAN) bans.set(ctx.partnerHash, now + BAN_MS);
+    // Bans: a browser ID is banned after a few distinct reporters; an IP needs far more (shared mobile IPs).
+    if (ctx.partnerId !== socket.data.idHash) {
+      const now = Date.now();
+      const by = socket.data.idHash;
+      if (addStrike(idStrikes, ctx.partnerId, by, now) >= ID_REPORTS_FOR_BAN) idBans.set(ctx.partnerId, now + BAN_MS);
+      if (addStrike(ipStrikes, ctx.partnerIp, by, now) >= IP_REPORTS_FOR_BAN) ipBans.set(ctx.partnerIp, now + BAN_MS);
+    }
   });
 
   socket.on("disconnect", () => {
@@ -243,5 +277,17 @@ io.on("connection", (socket) => {
 });
 
 setInterval(() => io.emit("online", io.engine.clientsCount), 5000);
+
+// Drop expired bans and old strikes so memory doesn't grow forever.
+setInterval(() => {
+  const now = Date.now();
+  for (const m of [idBans, ipBans]) for (const [k, until] of m) if (until <= now) m.delete(k);
+  for (const m of [idStrikes, ipStrikes]) {
+    for (const [k, list] of m) {
+      const fresh = list.filter((s) => now - s.t < BAN_MS);
+      if (fresh.length) m.set(k, fresh); else m.delete(k);
+    }
+  }
+}, 10 * 60 * 1000).unref();
 
 server.listen(PORT, () => console.log(`Chandpur Strangers running on http://localhost:${PORT}`));

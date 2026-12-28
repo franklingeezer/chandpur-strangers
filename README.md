@@ -14,7 +14,8 @@ Set `IP_SALT` to a long random string in production (`IP_SALT=... npm start`).
 - `server.js`: Socket.IO matching queue, private rooms, rate limiting, link/phone filtering, reports, temporary bans.
 - `public/index.html`: the whole mobile-first UI (landing, chat, report dialog, language toggle).
 - Chats live only in memory. Only reported chats (last 50 messages) are appended to `data/reports.jsonl`.
-- Bans and strikes use a salted hash of the IP, never the raw IP.
+- Each browser keeps a random anonymous ID (localStorage). Bans use a salted hash of that ID (3 distinct reporters in 24h) and, much more strictly, of the IP (8 distinct reporters), because many phones can share one mobile-network IP. Raw IPs and IDs are never stored.
+- To test two users on one computer, use a normal window and an incognito window: tabs of the same browser share one ID.
 
 ## Deploy
 See `DEPLOY.md` (Render blueprint included in `render.yaml`).

@@ -4,13 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 
 const PORT = 3111;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "cs-"));
 const srv = spawn("node", ["server.js"], { env: { ...process.env, PORT, DATA_DIR: dataDir, IP_SALT: "test" }, stdio: "pipe" });
 await new Promise((r) => srv.stdout.on("data", (d) => String(d).includes("running") && r()));
 
-const connect = () => new Promise((res) => { const s = io(`http://localhost:${PORT}`); s.on("connect", () => res(s)); });
+const connect = (cid) => new Promise((res) => { const s = io(`http://localhost:${PORT}`, { auth: cid ? { cid } : {} }); s.on("connect", () => res(s)); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const once = (s, ev, ms = 2000) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout " + ev)), ms); s.once(ev, (v) => { clearTimeout(t); res(v); }); });
 const quiet = (s, ev, ms = 400) => new Promise((res, rej) => { const f = () => rej(new Error("unexpected " + ev)); s.once(ev, f); setTimeout(() => { s.off(ev, f); res(); }, ms); });
 
@@ -60,6 +62,25 @@ try {
   console.log("ok  partner notified when someone presses Next");
 
   a.close(); b.close(); c.close();
+
+  // Ban flow: 3 distinct reporters ban one browser ID; a different browser on the same IP is not affected.
+  const v = await connect(crypto.randomUUID());
+  for (let i = 0; i < 3; i++) {
+    const r = await connect(crypto.randomUUID());
+    const m1 = once(v, "matched"), m2 = once(r, "matched");
+    v.emit("join", { adult: true }); r.emit("join", { adult: true });
+    await Promise.all([m1, m2]);
+    const rep = once(r, "report_ok"); r.emit("report", "harassment"); await rep;
+    const gone = once(v, "partner_left"); r.close(); await gone;
+    await sleep(800);
+  }
+  const banned = once(v, "banned"); v.emit("join", { adult: true }); await banned;
+  console.log("ok  browser ID banned after 3 distinct reporters");
+
+  const w = await connect(crypto.randomUUID());
+  const searching = once(w, "searching"); w.emit("join", { adult: true }); await searching;
+  console.log("ok  another browser on the same IP is not banned");
+  v.close(); w.close();
   console.log("\nAll smoke tests passed.");
 } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; }
 finally { srv.kill(); process.exit(process.exitCode ?? 0); }

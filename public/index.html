@@ -238,7 +238,21 @@ const setOnline = (n) => { onlineCount = n; $("onlineN").textContent = n.toLocal
 
 // ---- state: idle | searching | chatting | ended ----
 let state = "idle", typingShown = false;
-const socket = io();
+// Random anonymous ID kept in this browser. It lets the server ban one browser without blocking everyone on the same mobile-network IP.
+function uuid4() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const x = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+function clientId() {
+  try {
+    let id = localStorage.getItem("cid");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) { id = uuid4(); localStorage.setItem("cid", id); }
+    return id;
+  } catch { return uuid4(); }
+}
+const socket = io({ auth: { cid: clientId() } });
 
 function show(screen) {
   $("landing").hidden = screen !== "landing";
