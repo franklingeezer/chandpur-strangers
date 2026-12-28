@@ -21,6 +21,7 @@ Render is used as the example because it supports WebSockets and deploys straigh
 | `IP_SALT` | long random string (Render generates one) | keeps IP hashes unguessable. Never share it or change it casually (changing it clears all ban history) |
 | `TRUST_PROXY_HOPS` | `1` | number of proxies in front of the app |
 | `DATABASE_URL` | Supabase connection string | where reports and bans are stored. Keep it secret |
+| `ADMIN_PASSWORD` | a new password, 12+ characters, letters and numbers | turns on the admin page at `/admin`. Leave it unset to keep the page off. Different from the database password |
 | `REPORT_RETENTION_DAYS` | `30` | reported chats are deleted after this many days (the privacy page says 30) |
 | `REPORTS_TO_STDOUT` | `0` | `1` also prints reports to the host logs (they keep chat text, so leave it off) |
 | `DATA_DIR` | e.g. `/var/data` | only if you attach a persistent disk |
@@ -45,3 +46,11 @@ Render is used as the example because it supports WebSockets and deploys straigh
 3. Render dashboard, your service, **Environment**, add `DATABASE_URL` with that string. Save and let it redeploy.
 4. In the Render **Logs**, look for `Database ready. Reports are kept 30 days`. The server creates the tables and turns on Row Level Security by itself.
 5. File a test report, then in Supabase open **Table Editor**, `reports`. The row should be there.
+
+## Admin page
+1. In Render, **Environment**, add `ADMIN_PASSWORD` (12+ characters, letters and numbers, not used anywhere else). Save and let it redeploy.
+2. Open `https://your-site.onrender.com/admin` and log in. The login lasts 8 hours; five wrong passwords lock that IP out for 15 minutes.
+3. **Reports** shows each reported chat with the reason. You can ban the browser ID or the IP for 24 hours, or delete the report. Banning an IP can block innocent people on a shared mobile network, so it asks you to confirm.
+4. **Active bans** lists current bans and lets you lift them.
+5. Changing `ADMIN_PASSWORD` logs everyone out.
+Only you should know this address and password. Never share a screenshot of the reports page, because it shows real chat text.

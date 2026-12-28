@@ -1,0 +1,34 @@
+:root{--silt:#eef1ec;--paper:#f8faf6;--ink:#12303a;--soft:#4b646c;--meghna:#0e6b6b;--silver:#c9d6da;--danger:#a3352b;--sail-soft:#f6e2b4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--silt);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
+[hidden]{display:none!important}
+#dash{max-width:760px;margin:0 auto}
+h1{font-size:24px;margin:0}
+.muted{color:var(--soft);font-size:14px}
+.error{color:var(--danger);min-height:1.4em;margin:8px 0 0}
+.card{background:var(--paper);border:1.5px solid var(--silver);border-radius:14px;padding:20px}
+.narrow{max-width:360px;margin:12vh auto 0}
+.narrow form{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+input{border:1.5px solid var(--silver);border-radius:10px;padding:10px 12px;font:inherit;background:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.btn{border:1.5px solid var(--silver);background:var(--paper);border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--meghna)}
+.btn.primary{background:var(--meghna);border-color:var(--meghna);color:#fff}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tab{border:0;background:transparent;font:inherit;font-weight:600;padding:8px 14px;border-radius:10px;cursor:pointer;color:var(--soft)}
+.tab.active{background:var(--meghna);color:#fff}
+.report,.ban{background:var(--paper);border:1.5px solid var(--silver);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.badge{display:inline-block;background:var(--sail-soft);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.tag{display:inline-block;background:#e6c7c3;color:var(--danger);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-left:6px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+.chat{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.m{max-width:85%;padding:6px 10px;border-radius:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.m small{display:block;color:var(--soft);font-size:11px}
+.m.reported{align-self:flex-start;background:#f3d9d6}
+.m.reporter{align-self:flex-end;background:#e2ecea}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}

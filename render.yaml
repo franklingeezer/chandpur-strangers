@@ -15,6 +15,8 @@ services:
         value: "1"
       - key: DATABASE_URL
         sync: false       # paste your Supabase connection string in the Render dashboard (never in this file)
+      - key: ADMIN_PASSWORD
+        sync: false       # 12+ characters; enter it in the Render dashboard (never in this file)
       - key: REPORT_RETENTION_DAYS
         value: "30"
       - key: REPORTS_TO_STDOUT

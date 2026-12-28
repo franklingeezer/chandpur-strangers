@@ -20,6 +20,9 @@ Set `IP_SALT` to a long random string in production (`IP_SALT=... npm start`).
 ## Database
 Set `DATABASE_URL` (Supabase Postgres) and reports and bans are stored there: bans survive restarts and reports are deleted after `REPORT_RETENTION_DAYS` (default 30). Without it the app still runs, using a local `data/reports.jsonl` and in-memory bans. See `DEPLOY.md`.
 
+## Admin page
+Set `ADMIN_PASSWORD` (12+ characters) and open `/admin` to read reports, ban or unban browsers and IPs, and delete reports. It needs `DATABASE_URL` to list reports. Without `ADMIN_PASSWORD` the page does not exist. The page is served with a strict Content-Security-Policy, the login cookie is HttpOnly and SameSite=Strict, and login attempts are rate limited.
+
 ## Deploy
 See `DEPLOY.md` (Render blueprint included in `render.yaml`).
 

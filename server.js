@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "./db.js";
+import { registerAdmin } from "./admin.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -60,12 +61,13 @@ function isRisky(text) {
 
 const hashOf = (v) => crypto.createHash("sha256").update(IP_SALT + v).digest("hex").slice(0, 16);
 
-function clientIp(socket) {
+function ipFrom(headers, fallback) {
   // A client can fake the left side of x-forwarded-for; the entry added by our own proxy is counted from the right.
-  const xf = socket.handshake.headers["x-forwarded-for"];
+  const xf = headers["x-forwarded-for"];
   const parts = xf ? String(xf).split(",").map((p) => p.trim()).filter(Boolean) : [];
-  return parts.length ? parts[Math.max(0, parts.length - PROXY_HOPS)] : socket.handshake.address;
+  return parts.length ? parts[Math.max(0, parts.length - PROXY_HOPS)] : fallback;
 }
+const clientIp = (socket) => ipFrom(socket.handshake.headers, socket.handshake.address);
 
 // A random ID the browser keeps in localStorage. Without a valid one we fall back to an IP-based identity.
 const CID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -109,6 +111,12 @@ async function persistReport(entry) {
 function setBan(kind, key, untilMs) {
   (kind === "id" ? idBans : ipBans).set(key, untilMs);
   if (dbReady) store.saveBan(kind, key, untilMs).catch((e) => console.error("database ban save failed:", e.message));
+}
+
+function clearBan(kind, key) {
+  (kind === "id" ? idBans : ipBans).delete(key);
+  (kind === "id" ? idStrikes : ipStrikes).delete(key);
+  if (dbReady) store.deleteBan(kind, key).catch((e) => console.error("database unban failed:", e.message));
 }
 
 function takeToken(socket) {
@@ -199,6 +207,31 @@ function endChat(socket) {
     other.emit("partner_left");
   }
 }
+
+// ---- Admin page (only active when ADMIN_PASSWORD is set) ----
+const activeBans = () => {
+  const now = Date.now();
+  const out = [];
+  for (const [kind, map] of [["id", idBans], ["ip", ipBans]]) {
+    for (const [key, until] of map) if (until > now) out.push({ kind, key, until });
+  }
+  return out.sort((a, b) => b.until - a.until);
+};
+registerAdmin(app, {
+  salt: IP_SALT,
+  ipOfReq: (req) => ipFrom(req.headers, req.socket.remoteAddress),
+  getStore: () => (dbReady ? store : null),
+  stats: () => {
+    const bans = activeBans();
+    return {
+      online: io.engine.clientsCount, waiting: queue.length, chats: rooms.size,
+      bansId: bans.filter((b) => b.kind === "id").length, bansIp: bans.filter((b) => b.kind === "ip").length,
+    };
+  },
+  listBans: activeBans,
+  setBan,
+  clearBan,
+});
 
 // ---- Socket events ----
 io.on("connection", (socket) => {

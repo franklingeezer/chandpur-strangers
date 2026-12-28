@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Chandpur Strangers</title>
+<link rel="stylesheet" href="/admin/app.css">
+</head>
+<body>
+<main id="login" class="card narrow" hidden>
+  <h1>Admin</h1>
+  <p class="muted">Chandpur Strangers moderation</p>
+  <form id="loginForm">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Log in</button>
+    <p id="loginMsg" class="error" role="status"></p>
+  </form>
+</main>
+
+<div id="dash" hidden>
+  <header class="top">
+    <h1>Moderation</h1>
+    <button class="btn" id="logoutBtn" type="button">Log out</button>
+  </header>
+  <p id="stats" class="muted"></p>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" id="tabReports" type="button">Reports</button>
+    <button class="tab" id="tabBans" type="button">Active bans</button>
+  </nav>
+
+  <section id="reportsPane">
+    <p id="reportsMsg" class="muted"></p>
+    <div id="reportList"></div>
+    <button class="btn" id="moreBtn" type="button" hidden>Load more</button>
+  </section>
+
+  <section id="bansPane" hidden>
+    <p id="bansMsg" class="muted"></p>
+    <div id="banList"></div>
+  </section>
+</div>
+<script src="/admin/app.js"></script>
+</body>
+</html>

@@ -54,6 +54,34 @@ export function createStore({ url, pool } = {}) {
       );
     },
 
+    async listReports({ limit = 20, beforeId } = {}) {
+      const params = [];
+      let where = "";
+      if (beforeId) { params.push(beforeId); where = "where id < $1"; }
+      params.push(limit);
+      const { rows } = await pool.query(
+        `select id, created_at, reason, reported_id, reported_ip, chat from reports ${where} order by id desc limit $${params.length}`,
+        params
+      );
+      return rows.map((r) => ({
+        id: Number(r.id),
+        createdAt: new Date(r.created_at).toISOString(),
+        reason: r.reason,
+        reportedId: r.reported_id,
+        reportedIp: r.reported_ip,
+        chat: typeof r.chat === "string" ? JSON.parse(r.chat) : r.chat,
+      }));
+    },
+
+    async deleteReport(id) {
+      const r = await pool.query("delete from reports where id = $1", [id]);
+      return r.rowCount ?? 0;
+    },
+
+    async deleteBan(kind, key) {
+      await pool.query("delete from bans where kind = $1 and key = $2", [kind, key]);
+    },
+
     async saveBan(kind, key, untilMs) {
       await pool.query(
         `insert into bans (kind, key, until) values ($1, $2, $3)
