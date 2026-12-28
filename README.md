@@ -17,6 +17,9 @@ Set `IP_SALT` to a long random string in production (`IP_SALT=... npm start`).
 - Each browser keeps a random anonymous ID (localStorage). Bans use a salted hash of that ID (3 distinct reporters in 24h) and, much more strictly, of the IP (8 distinct reporters), because many phones can share one mobile-network IP. Raw IPs and IDs are never stored.
 - To test two users on one computer, use a normal window and an incognito window: tabs of the same browser share one ID.
 
+## Database
+Set `DATABASE_URL` (Supabase Postgres) and reports and bans are stored there: bans survive restarts and reports are deleted after `REPORT_RETENTION_DAYS` (default 30). Without it the app still runs, using a local `data/reports.jsonl` and in-memory bans. See `DEPLOY.md`.
+
 ## Deploy
 See `DEPLOY.md` (Render blueprint included in `render.yaml`).
 

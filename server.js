@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createStore } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -26,6 +27,9 @@ if (process.env.NODE_ENV === "production" && IP_SALT === "dev-only-change-me") {
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const REPORTS_FILE = path.join(DATA_DIR, "reports.jsonl");
 const REPORTS_TO_STDOUT = process.env.REPORTS_TO_STDOUT === "1";
+const RETENTION_DAYS = Number(process.env.REPORT_RETENTION_DAYS ?? 30); // reported chats are deleted after this many days
+const store = createStore({ url: process.env.DATABASE_URL }); // null when DATABASE_URL is not set
+let dbReady = false;
 
 const app = express();
 app.use(express.static(path.join(__dirname, "public")));
@@ -84,6 +88,27 @@ function addStrike(map, key, by, now) {
   list.push({ t: now, by });
   map.set(key, list);
   return new Set(list.map((s) => s.by)).size;
+}
+
+// Saves a report to the database; falls back to the local file (and the host logs) if the database is unavailable.
+async function persistReport(entry) {
+  if (REPORTS_TO_STDOUT) console.log("REPORT " + JSON.stringify(entry));
+  if (dbReady) {
+    try { await store.saveReport(entry); return true; }
+    catch (e) { console.error("database report save failed:", e.message); }
+  }
+  if (store && !REPORTS_TO_STDOUT) console.log("REPORT " + JSON.stringify(entry)); // database expected but down: don't lose it
+  return new Promise((resolve) =>
+    fs.appendFile(REPORTS_FILE, JSON.stringify(entry) + "\n", (err) => {
+      if (err) console.error("report file write failed:", err.message);
+      resolve(!err);
+    })
+  );
+}
+
+function setBan(kind, key, untilMs) {
+  (kind === "id" ? idBans : ipBans).set(key, untilMs);
+  if (dbReady) store.saveBan(kind, key, untilMs).catch((e) => console.error("database ban save failed:", e.message));
 }
 
 function takeToken(socket) {
@@ -254,18 +279,17 @@ io.on("connection", (socket) => {
       reportedIp: ctx.partnerIp,
       chat: ctx.log.map((e) => ({ from: e.h === ctx.partnerId ? "reported" : "reporter", text: e.text, t: e.t })),
     };
-    if (REPORTS_TO_STDOUT) console.log("REPORT " + JSON.stringify(entry));
-    fs.appendFile(REPORTS_FILE, JSON.stringify(entry) + "\n", (err) => {
-      if (err) { console.error("report write failed:", err.message); return socket.emit("notice", "report_failed"); }
-      socket.emit("report_ok");
+    persistReport(entry).then((ok) => {
+      if (ok) socket.emit("report_ok");
+      else socket.emit("notice", "report_failed");
     });
 
     // Bans: a browser ID is banned after a few distinct reporters; an IP needs far more (shared mobile IPs).
     if (ctx.partnerId !== socket.data.idHash) {
       const now = Date.now();
       const by = socket.data.idHash;
-      if (addStrike(idStrikes, ctx.partnerId, by, now) >= ID_REPORTS_FOR_BAN) idBans.set(ctx.partnerId, now + BAN_MS);
-      if (addStrike(ipStrikes, ctx.partnerIp, by, now) >= IP_REPORTS_FOR_BAN) ipBans.set(ctx.partnerIp, now + BAN_MS);
+      if (addStrike(idStrikes, ctx.partnerId, by, now) >= ID_REPORTS_FOR_BAN) setBan("id", ctx.partnerId, now + BAN_MS);
+      if (addStrike(ipStrikes, ctx.partnerIp, by, now) >= IP_REPORTS_FOR_BAN) setBan("ip", ctx.partnerIp, now + BAN_MS);
     }
   });
 
@@ -290,4 +314,22 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000).unref();
 
-server.listen(PORT, () => console.log(`Chandpur Strangers running on http://localhost:${PORT}`));
+async function initStore() {
+  if (!store) { console.log("No DATABASE_URL: reports go to a local file and bans are kept in memory only."); return; }
+  try {
+    await store.init();
+    for (const b of await store.loadBans()) (b.kind === "id" ? idBans : ipBans).set(b.key, b.until);
+    const removed = await store.cleanup(RETENTION_DAYS);
+    dbReady = true;
+    console.log(`Database ready. Reports are kept ${RETENTION_DAYS} days (removed ${removed.reports} old).`);
+    setInterval(() => store.cleanup(RETENTION_DAYS).catch((e) => console.error("cleanup failed:", e.message)),
+      6 * 60 * 60 * 1000).unref();
+  } catch (e) {
+    console.error("DATABASE UNAVAILABLE, using the local file instead:", e.message);
+  }
+}
+
+server.listen(PORT, () => {
+  console.log(`Chandpur Strangers running on http://localhost:${PORT}`);
+  initStore();
+});

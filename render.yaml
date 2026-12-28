@@ -13,5 +13,9 @@ services:
         generateValue: true
       - key: TRUST_PROXY_HOPS
         value: "1"
+      - key: DATABASE_URL
+        sync: false       # paste your Supabase connection string in the Render dashboard (never in this file)
+      - key: REPORT_RETENTION_DAYS
+        value: "30"
       - key: REPORTS_TO_STDOUT
-        value: "1"        # free plan has no persistent disk; this also prints reports to the Render logs
+        value: "0"        # reports go to the database; set to "1" only to debug (logs keep chat text)

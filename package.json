@@ -2,19 +2,23 @@
   "name": "chandpur-strangers",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "description": "Anonymous text-only random chat for Chandpur district, Bangladesh",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs && node test/db.test.mjs"
   },
   "dependencies": {
     "express": "^4.19.2",
+    "pg": "^8.23.1",
     "socket.io": "^4.7.5"
   },
   "devDependencies": {
+    "pg-mem": "^3.0.14",
     "socket.io-client": "^4.7.5"
   }
 }

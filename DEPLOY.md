@@ -20,13 +20,15 @@ Render is used as the example because it supports WebSockets and deploys straigh
 | `NODE_ENV` | `production` | enables the salt warning |
 | `IP_SALT` | long random string (Render generates one) | keeps IP hashes unguessable. Never share it or change it casually (changing it clears all ban history) |
 | `TRUST_PROXY_HOPS` | `1` | number of proxies in front of the app |
-| `REPORTS_TO_STDOUT` | `1` | also writes reports to the host logs |
+| `DATABASE_URL` | Supabase connection string | where reports and bans are stored. Keep it secret |
+| `REPORT_RETENTION_DAYS` | `30` | reported chats are deleted after this many days (the privacy page says 30) |
+| `REPORTS_TO_STDOUT` | `0` | `1` also prints reports to the host logs (they keep chat text, so leave it off) |
 | `DATA_DIR` | e.g. `/var/data` | only if you attach a persistent disk |
 
 ## Important limits
-- **Reports can be lost.** Without a persistent disk, `data/reports.jsonl` is wiped on every deploy and restart. Either attach a disk and set `DATA_DIR`, or read reports from the logs (`REPORT {...}` lines) and copy them somewhere safe. Phase 3 moves reports into a database.
+- **Reports and bans need the database.** With `DATABASE_URL` set they live in Supabase and survive restarts and deploys. Without it, reports go to a local file that Render wipes on every deploy, and bans live in memory only.
 - **Free plans sleep** when idle, so the first visitor waits and online counts reset. Fine for testing, not for a real launch.
-- **Bans reset** whenever the app restarts (they live in memory). Phase 3/4 fixes this.
+- If the database is unreachable the server keeps running, saves reports to the local file, and also prints them to the logs so nothing is lost. Look for `DATABASE UNAVAILABLE` in the logs.
 - Run **one instance only** until Phase 4 (Redis), because the queue is in memory.
 
 ## Post-deploy checklist
@@ -36,3 +38,10 @@ Render is used as the example because it supports WebSockets and deploys straigh
 - [ ] Report a test chat, then find it in the logs or `reports.jsonl`
 - [ ] Ban test: three reports against one device blocks it, and a different device is still fine (proves the IP header is read correctly)
 - [ ] `CONTACT` email is set in `public/legal.html`
+
+## Database (Supabase)
+1. Create a **new** Supabase project just for this app (not your LifeOS one). Region: Americas if Render is in Oregon.
+2. Project **Connect** button, then the **Transaction pooler** connection string. Put your database password in it.
+3. Render dashboard, your service, **Environment**, add `DATABASE_URL` with that string. Save and let it redeploy.
+4. In the Render **Logs**, look for `Database ready. Reports are kept 30 days`. The server creates the tables and turns on Row Level Security by itself.
+5. File a test report, then in Supabase open **Table Editor**, `reports`. The row should be there.
