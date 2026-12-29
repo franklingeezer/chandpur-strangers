@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "./db.js";
 import { registerAdmin } from "./admin.js";
+import { screenMessage } from "./filter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -48,17 +49,6 @@ const idStrikes = new Map(); // idHash -> [{ t, by }]
 const ipStrikes = new Map(); // ipHash -> [{ t, by }]
 
 // ---- Helpers ----
-const toAscii = (s) => s.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
-
-const URL_RE = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|xyz|me|io|bd|link|info|co)\b|t\.me|wa\.me|facebook|instagram|telegram|whatsapp|\bimo\b)/i;
-const MONEY_RE = /\b(bkash|nagad|rocket|crypto|usdt|invest(ment)?)\b|বিকাশ|নগদ/i;
-
-function isRisky(text) {
-  if (URL_RE.test(text) || MONEY_RE.test(text)) return true;
-  const digits = toAscii(text).replace(/[\s\-().+]/g, "");
-  return /\d{9,}/.test(digits); // phone-number-like runs
-}
-
 const hashOf = (v) => crypto.createHash("sha256").update(IP_SALT + v).digest("hex").slice(0, 16);
 
 function ipFrom(headers, fallback) {
@@ -149,6 +139,7 @@ function pair(a, b) {
   for (const s of [a, b]) {
     s.data.room = id;
     s.data.sent = 0;
+    s.data.trail = [];
     s.join(id);
   }
   io.to(id).emit("matched");
@@ -237,7 +228,7 @@ registerAdmin(app, {
 io.on("connection", (socket) => {
   socket.data = {
     ...identityOf(socket),
-    room: null, sent: 0,
+    room: null, sent: 0, trail: [],
     tokens: 5, tokensAt: Date.now(),
     lastJoin: 0, lastPartner: null, lastPartnerUntil: 0,
     lastRoom: null, reportedRoomId: null,
@@ -273,7 +264,14 @@ io.on("connection", (socket) => {
     const room = rooms.get(socket.data.room);
     if (!room) return done(false);
     if (!takeToken(socket)) { socket.emit("notice", "too_fast"); return done(false); }
-    if (socket.data.sent < EARLY_MESSAGES && isRisky(text)) { socket.emit("notice", "blocked"); return done(false); }
+    if (socket.data.sent < EARLY_MESSAGES) {
+      const reason = screenMessage(text, socket.data.trail);
+      if (reason) {
+        console.log("filter blocked a message:", reason); // the reason only, never the text
+        socket.emit("notice", "blocked");
+        return done(false);
+      }
+    }
 
     socket.data.sent++;
     room.log.push({ h: socket.data.idHash, text, t: Date.now() });
