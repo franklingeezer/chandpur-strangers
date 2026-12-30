@@ -34,6 +34,9 @@ const store = createStore({ url: process.env.DATABASE_URL }); // null when DATAB
 let dbReady = false;
 
 const app = express();
+// Artwork rarely changes: let browsers keep it for 7 days so returning visitors on mobile data don't download it again.
+// (If you replace an image, give the new file a new name.)
+app.use("/img", express.static(path.join(__dirname, "public", "img"), { maxAge: "7d" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
